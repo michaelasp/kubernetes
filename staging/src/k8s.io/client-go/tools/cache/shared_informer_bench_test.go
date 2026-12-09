@@ -19,6 +19,7 @@ package cache
 import (
 	"context"
 	"fmt"
+	"runtime/metrics"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -152,15 +153,27 @@ func benchmarkSharedIndexInformer(b *testing.B, readers int, watcher *watch.Fake
 
 	writes.Store(0)
 	reads.Store(0)
+	lockWait := mutexWaitSeconds()
 	for b.Loop() {
 		pod := pods[rand.Intn(len(pods))]
 		watcher.Modify(&pod)
 		got <- struct{}{}
 	}
+	// Seconds goroutines spent blocked on locks per second of wall time, so above 1 means
+	// more than one goroutine was blocked on average.
+	b.ReportMetric((mutexWaitSeconds()-lockWait)/b.Elapsed().Seconds(), "lock-wait-s/s")
 	b.ReportMetric(float64(reads.Load())/b.Elapsed().Seconds(), "reads/s")
 	b.ReportMetric(float64(writes.Load())/b.Elapsed().Seconds(), "writes/s")
 	close(stop)
 	wg.Wait()
+}
+
+// mutexWaitSeconds returns the cumulative time goroutines have spent blocked on a
+// sync.Mutex or sync.RWMutex.
+func mutexWaitSeconds() float64 {
+	sample := []metrics.Sample{{Name: "/sync/mutex/wait/total:seconds"}}
+	metrics.Read(sample)
+	return sample[0].Value.Float64()
 }
 
 type listOnlyClient struct{}
