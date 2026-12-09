@@ -83,11 +83,25 @@ type ThreadSafeStoreTransaction struct {
 	Key string
 }
 
-type ThreadSafeStoreOption = func(*threadSafeMap)
+type ThreadSafeStoreOption = func(*threadSafeStoreOptions)
+
+type threadSafeStoreOptions struct {
+	metrics  *storeMetrics
+	lockless bool
+}
+
+// WithLocklessThreadSafeStore makes the store serve reads from immutable snapshots without
+// taking a lock, so readers never block the writer. Writes cost more than with the default
+// store. It has no effect on a store created with prepopulated Indices.
+func WithLocklessThreadSafeStore() ThreadSafeStoreOption {
+	return func(o *threadSafeStoreOptions) {
+		o.lockless = true
+	}
+}
 
 func WithThreadSafeStoreMetrics(identifier InformerNameAndResource, metricsProvider InformerMetricsProvider) ThreadSafeStoreOption {
-	return func(c *threadSafeMap) {
-		c.metrics = newStoreMetrics(identifier, metricsProvider)
+	return func(o *threadSafeStoreOptions) {
+		o.metrics = newStoreMetrics(identifier, metricsProvider)
 	}
 }
 
@@ -527,20 +541,30 @@ func (c *threadSafeMap) Resync() error {
 }
 
 func NewThreadSafeStore(indexers Indexers, indices Indices, opts ...ThreadSafeStoreOption) ThreadSafeStore {
-	store := &threadSafeMap{
+	var options threadSafeStoreOptions
+	for _, opt := range opts {
+		opt(&options)
+	}
+	if options.metrics == nil {
+		options.metrics = newStoreMetrics(InformerNameAndResource{}, noopInformerMetricsProvider{})
+	}
+	// Prepopulated indices alias a map owned by the caller, which only threadSafeMap can honor.
+	lockless := options.lockless || clientgofeaturegate.FeatureGates().Enabled(clientgofeaturegate.LocklessThreadSafeStore)
+	if lockless && len(indices) == 0 {
+		return newLocklessStore(indexers, options.metrics, locklessStoreDegree)
+	}
+	return newThreadSafeMap(indexers, indices, options.metrics)
+}
+
+func newThreadSafeMap(indexers Indexers, indices Indices, metrics *storeMetrics) *threadSafeMap {
+	return &threadSafeMap{
 		items: map[string]interface{}{},
 		index: &storeIndex{
 			indexers: indexers,
 			indices:  indices,
 		},
+		metrics: metrics,
 	}
-	for _, opt := range opts {
-		opt(store)
-	}
-	if store.metrics == nil {
-		store.metrics = newStoreMetrics(InformerNameAndResource{}, noopInformerMetricsProvider{})
-	}
-	return store
 }
 
 func parseRVForMetricsWithTruncation(rv string) (int64, error) {

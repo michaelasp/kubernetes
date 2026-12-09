@@ -453,7 +453,7 @@ func NewSharedIndexInformerWithOptions(lw ListerWatcher, exampleObject runtime.O
 	processor.listenersRCond = sync.NewCond(processor.listenersLock.RLocker())
 
 	return &sharedIndexInformer{
-		indexer:                         NewIndexer(DeletionHandlingMetaNamespaceKeyFunc, options.Indexers, WithStoreMetrics(options.Identifier, options.InformerMetricsProvider)),
+		indexer:                         NewIndexer(DeletionHandlingMetaNamespaceKeyFunc, options.Indexers, informerStoreOptions(options.StoreOptions, options.Identifier, options.InformerMetricsProvider)...),
 		processor:                       processor,
 		synced:                          make(chan struct{}),
 		listerWatcher:                   lw,
@@ -493,6 +493,15 @@ type SharedIndexInformerOptions struct {
 
 	// ShardSelector optionally restricts the informer to a shard subset via NewShardedListWatch.
 	ShardSelector sharding.Selector
+
+	// StoreOptions are applied to the informer's store, for example WithLocklessStore.
+	// The informer configures the store metrics itself, after these options.
+	StoreOptions []StoreOption
+}
+
+// informerStoreOptions applies the informer's own store settings last so they win.
+func informerStoreOptions(opts []StoreOption, identifier InformerNameAndResource, metricsProvider InformerMetricsProvider) []StoreOption {
+	return append(slices.Clone(opts), WithStoreMetrics(identifier, metricsProvider))
 }
 
 // InformerSynced is a function that can be used to determine if an informer has synced.  This is useful for determining if caches have synced.

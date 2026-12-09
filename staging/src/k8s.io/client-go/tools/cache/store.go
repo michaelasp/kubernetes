@@ -213,6 +213,8 @@ type cache struct {
 	identifier InformerNameAndResource
 	// metrics is the metrics provider for the store.
 	metrics InformerMetricsProvider
+	// lockless selects the lockless ThreadSafeStore.
+	lockless bool
 }
 
 var _ Store = &cache{}
@@ -410,6 +412,14 @@ func WithStoreMetrics(identifier InformerNameAndResource, metrics InformerMetric
 }
 
 // NewStore returns a Store implemented simply with a map and a lock.
+// WithLocklessStore makes the store serve reads from immutable snapshots without taking a
+// lock, so readers never block the writer. Writes cost more than with the default store.
+func WithLocklessStore() StoreOption {
+	return func(c *cache) {
+		c.lockless = true
+	}
+}
+
 func NewStore(keyFunc KeyFunc, opts ...StoreOption) Store {
 	c := &cache{
 		keyFunc: keyFunc,
@@ -420,6 +430,9 @@ func NewStore(keyFunc KeyFunc, opts ...StoreOption) Store {
 	threadSafeOpts := []ThreadSafeStoreOption{}
 	if c.metrics != nil {
 		threadSafeOpts = append(threadSafeOpts, WithThreadSafeStoreMetrics(c.identifier, c.metrics))
+	}
+	if c.lockless {
+		threadSafeOpts = append(threadSafeOpts, WithLocklessThreadSafeStore())
 	}
 	c.cacheStorage = NewThreadSafeStore(Indexers{}, Indices{}, threadSafeOpts...)
 	return c
@@ -436,6 +449,9 @@ func NewIndexer(keyFunc KeyFunc, indexers Indexers, opts ...StoreOption) Indexer
 	threadSafeOpts := []ThreadSafeStoreOption{}
 	if c.metrics != nil {
 		threadSafeOpts = append(threadSafeOpts, WithThreadSafeStoreMetrics(c.identifier, c.metrics))
+	}
+	if c.lockless {
+		threadSafeOpts = append(threadSafeOpts, WithLocklessThreadSafeStore())
 	}
 	c.cacheStorage = NewThreadSafeStore(indexers, Indices{}, threadSafeOpts...)
 	return c

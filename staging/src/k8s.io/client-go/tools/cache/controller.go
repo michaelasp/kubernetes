@@ -671,6 +671,10 @@ type InformerOptions struct {
 	// InformerMetricsProvider is the metrics provider for the informer.
 	// If not set, metrics will be no-ops.
 	InformerMetricsProvider InformerMetricsProvider
+
+	// StoreOptions are applied to the informer's store, for example WithLocklessStore.
+	// The informer configures the store metrics itself, after these options.
+	StoreOptions []StoreOption
 }
 
 // NewInformerWithOptions returns a Store and a controller for populating the store
@@ -679,10 +683,11 @@ type InformerOptions struct {
 // notifications to be faulty.
 func NewInformerWithOptions(options InformerOptions) (Store, Controller) {
 	var clientState Store
+	storeOpts := informerStoreOptions(options.StoreOptions, options.Identifier, options.InformerMetricsProvider)
 	if options.Indexers == nil {
-		clientState = NewStore(DeletionHandlingMetaNamespaceKeyFunc, WithStoreMetrics(options.Identifier, options.InformerMetricsProvider))
+		clientState = NewStore(DeletionHandlingMetaNamespaceKeyFunc, storeOpts...)
 	} else {
-		clientState = NewIndexer(DeletionHandlingMetaNamespaceKeyFunc, options.Indexers, WithStoreMetrics(options.Identifier, options.InformerMetricsProvider))
+		clientState = NewIndexer(DeletionHandlingMetaNamespaceKeyFunc, options.Indexers, storeOpts...)
 	}
 	return clientState, newInformer(clientState, options, DeletionHandlingMetaNamespaceKeyFunc)
 }

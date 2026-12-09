@@ -105,6 +105,13 @@ const (
 	// GA: v1.35
 	InformerResourceVersion Feature = "InformerResourceVersion"
 
+	// owner: @michaelasp
+	// alpha: v1.38
+	//
+	// If enabled, informer stores serve reads from immutable snapshots without taking a lock,
+	// so readers never block the writer.
+	LocklessThreadSafeStore Feature = "LocklessThreadSafeStore"
+
 	// owner: @yongruilin
 	// kep: https://kep.k8s.io/5958
 	// alpha: v1.38
@@ -169,6 +176,9 @@ var defaultVersionedKubernetesFeatureGates = map[Feature]VersionedSpecs{
 	InformerResourceVersion: {
 		{Version: version.MustParse("1.30"), Default: false, PreRelease: Alpha},
 		{Version: version.MustParse("1.35"), Default: true, PreRelease: GA},
+	},
+	LocklessThreadSafeStore: {
+		{Version: version.MustParse("1.38"), Default: false, PreRelease: Alpha},
 	},
 	ManagedFieldsOptOutClient: {
 		{Version: version.MustParse("1.38"), Default: false, PreRelease: Alpha},

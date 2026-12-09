@@ -39,7 +39,7 @@ func TestThreadSafeStoreDeleteRemovesEmptySetsFromIndex(t *testing.T) {
 	}
 
 	indices := Indices{}
-	store := NewThreadSafeStore(indexers, indices).(*threadSafeMap)
+	store := newTestThreadSafeMap(indexers, indices)
 
 	testKey := "testKey"
 
@@ -73,7 +73,7 @@ func TestThreadSafeStoreAddKeepsNonEmptySetPostDeleteFromIndex(t *testing.T) {
 	}
 
 	indices := Indices{}
-	store := NewThreadSafeStore(indexers, indices).(*threadSafeMap)
+	store := newTestThreadSafeMap(indexers, indices)
 
 	store.Add("retain", "retain")
 	store.Add("delete", "delete")
@@ -109,7 +109,7 @@ func TestThreadSafeStoreIndexingFunctionsWithMultipleValues(t *testing.T) {
 	}
 
 	indices := Indices{}
-	store := NewThreadSafeStore(indexers, indices).(*threadSafeMap)
+	store := newTestThreadSafeMap(indexers, indices)
 
 	store.Add("key1", "foo")
 	store.Add("key2", "bar")
@@ -170,14 +170,14 @@ func TestThreadSafeStoreIndexingFunctionsWithMultipleValues(t *testing.T) {
 
 func TestThreadSafeStoreRV(t *testing.T) {
 	t.Run("Initial state", func(t *testing.T) {
-		store := NewThreadSafeStore(Indexers{}, Indices{}).(*threadSafeMap)
+		store := newTestThreadSafeMap(Indexers{}, Indices{})
 		if rv := store.LastStoreSyncResourceVersion(); rv != "" {
 			t.Errorf("Expected initial RV to be \"\", got %q", rv)
 		}
 	})
 
 	t.Run("Add Update and Delete", func(t *testing.T) {
-		store := NewThreadSafeStore(Indexers{}, Indices{}).(*threadSafeMap)
+		store := newTestThreadSafeMap(Indexers{}, Indices{})
 
 		// Add obj with RV "10"
 		store.Add("key1", &metav1.ObjectMeta{ResourceVersion: "10"})
@@ -251,7 +251,7 @@ func TestThreadSafeStoreRV(t *testing.T) {
 	})
 
 	t.Run("Replace", func(t *testing.T) {
-		store := NewThreadSafeStore(Indexers{}, Indices{}).(*threadSafeMap)
+		store := newTestThreadSafeMap(Indexers{}, Indices{})
 		store.Add("key1", &metav1.ObjectMeta{ResourceVersion: "10"})
 
 		if rv := store.LastStoreSyncResourceVersion(); rv != "10" {
@@ -271,7 +271,7 @@ func TestThreadSafeStoreRV(t *testing.T) {
 	})
 
 	t.Run("Delete", func(t *testing.T) {
-		store := NewThreadSafeStore(Indexers{}, Indices{}).(*threadSafeMap)
+		store := newTestThreadSafeMap(Indexers{}, Indices{})
 		store.Add("key1", &metav1.ObjectMeta{ResourceVersion: "10"})
 
 		if rv := store.LastStoreSyncResourceVersion(); rv != "10" {
@@ -344,8 +344,8 @@ func TestThreadSafeStoreTransactionRepeatedKeys(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			var indexed []string
-			store := NewThreadSafeStore(newIndexers(&indexed), Indices{}).(*threadSafeMap)
-			individual := NewThreadSafeStore(newIndexers(nil), Indices{}).(*threadSafeMap)
+			store := newTestThreadSafeMap(newIndexers(&indexed), Indices{})
+			individual := newTestThreadSafeMap(newIndexers(nil), Indices{})
 			for key, obj := range tc.initial {
 				store.Add(key, obj)
 				individual.Add(key, obj)
@@ -390,7 +390,7 @@ func BenchmarkIndexer(b *testing.B) {
 				},
 			}
 
-			store := NewThreadSafeStore(indexers, Indices{}).(*threadSafeMap)
+			store := newTestThreadSafeMap(indexers, Indices{})
 			objectCount := 5000
 			keys := make([]string, objectCount)
 			objects := make([][]string, objectCount)
